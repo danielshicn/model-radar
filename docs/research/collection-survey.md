@@ -18,3 +18,9 @@
 - **区分采集结果与上线判定。** 已确认按站点运行，保留部分成功的快照，只有来源覆盖完整时才据此判断记录从该来源消失。鱼鱼连线初次访问的 `403` 属于访问失败，后续浏览器访问已取得有效结果。[采集决策](../adr/0001-source-coverage-and-snapshots.md)
 
 本页记录证据与候选方案，流程决策由后续讨论确认。
+
+## 英合无头登录复测
+
+使用两个独立的全新 Chrome 无头配置访问登录页。两站均渲染了用户名、密码输入框、图形验证码及其输入框。复测仅观察登录页，未提交登录表单。可读取代理折扣的服务账号或官方机器认证入口尚未验证。 [国内登录页](https://admin-aigc.huanchangai.com/login?redirect=/index) · [国际登录页](https://admin-aigc.yseeai.com/login?redirect=/index)
+
+下一项验证是人工完成登录后，能否由独立的无头 Playwright 进程恢复授权会话并读取「我的模型折扣」。验证点包括两站各自的会话隔离、跨进程复用，以及会话失效后只补采折扣来源。 [国内控制台](https://admin-aigc.huanchangai.com/index) · [国际控制台](https://admin-aigc.yseeai.com/index)
