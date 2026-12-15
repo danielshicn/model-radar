@@ -25,18 +25,14 @@
 
 计费类型和单价单位应分别记录。广场把部分 Midjourney 模型列为「按量」，同时显示 `/ 次`。`svip-ergo-1.0` 表格显示每百万 Token 的输入 `$1.0000`、补全 `$3.0000`、缓存读 `$0.0300`，详情与结构化规则另有 30 分钟缓存写 `$1.25`。`s-gpt-image-2` 的广场价格行用 `$`，目录的 `pricingCurrency` 为 `CNY`、`settlementCurrency` 为 `USD`，用 `$` 推断币种会丢失这一区别。 [模型广场](https://admin-aigc.yseeai.com/model-marketplace) · [目录 JSON](https://admin-aigc.yseeai.com/admin-api/router/aiModel/marketplace)
 
-## 登录后应核验的导航与字段
+## 登录后实测：代理模型折扣
 
-登录页明确提到 API Key、模型调用、用量统计、企业级权限管控与成本可视化。下列层级是按这些功能编排的查找顺序，实际菜单名、路由、权限与字段均待登录验证。 [登录页](https://admin-aigc.yseeai.com/login?redirect=/index)
+授权代理登录后，控制台首页 `/index` 直接展示「我的模型折扣」。页面说明 `1 = 原价`，支持按模型名或编码搜索、按分组和类型筛选，以及「仅看已配置折扣」。页面显示目录共 112 个模型；局部视图中的条目数取决于筛选。首页加载了 `GET /admin-api/router/agent/models`；本次校验了页面呈现，接口响应字段尚未逐项核对。 [控制台首页](https://admin-aigc.yseeai.com/index)
 
-| 登录后应找的页面 | 登录页已声明 | 待记录 |
-| --- | --- | --- |
-| 控制台首页 → 模型调用／可用模型 | 一个 Key 接入文本、图像、视频与多模态。 | 实际菜单层级、账号可见模型与公开目录的差异、模型编码、状态、接口和实际可用范围。 |
-| 控制台首页 → API Key 管理 | 支持额度、过期时间、模型限制。 | 菜单与列表字段、额度单位、有效期和模型范围的显示方式，以及所属账号或组织。 |
-| 控制台首页 → 用量统计／成本／任务记录 | 实时查看 Token、调用次数、费用与任务记录。 | 日期时区、账户或模型筛选、输入／输出／缓存用量拆分、费用币种、状态、任务标识、关联模型和导出入口。 |
+`gpt-image-2` 的代理折扣倍率为 `0.35`，`s-gpt-image-2` 为 `0.011`，`svip-gpt-image-2` 为 `0.72`。点击 `gpt-image-2` 的卡片，同页「计费方式」弹窗展示模型编码、命中规则、计价与结算、汇率、用量字段及附加项。样本计价与结算均为 `USD`，汇率为 `1`，每百万 Token 的文本输入价为 `5`、图像输出价为 `30`、缓存读取价为 `2`，图片输入另有 `3 USD/1M` 差价。页面分别呈现折扣倍率和计费规则，样本未见标注为折后的单价。 [控制台首页](https://admin-aigc.yseeai.com/index)
 
 ## 证据缺口
 
-1. 控制台对无痕会话跳转到登录页。账号可见菜单、租户与角色差异、折扣、实际账单与额度口径均未核验。可由已有授权的会话沿「控制台」记录实际导航与字段。 [登录页](https://admin-aigc.yseeai.com/login?redirect=/index)
+1. 已验证授权代理账号的模型级折扣。实际账单、折扣在附加费和最低价上的适用性、生效期、取整及其他账号角色的可见范围仍待核验。 [控制台首页](https://admin-aigc.yseeai.com/index)
 2. 广场与目录 JSON 均为 112 条，JSON 分类为 `TEXT` 50、`IMAGE` 38、`VIDEO` 24。文档顶部也显示 112，但三分类计数显示 50、38、23。视频侧栏在模型家族外另列「配套流程 → 视频增强」，JSON 中也有 `VIDEO` 模型 `tencent-mps-superres-sg`。计数差异的具体归类逻辑待核验。 [目录 JSON](https://admin-aigc.yseeai.com/admin-api/router/aiModel/marketplace) · [开发者文档](https://admin-aigc.yseeai.com/async/doc?model=dreamactor-m2.0#models-video-dreamactor)
 3. DreamActor 的广场摘要显示输入与补全每百万 Token 单价，详情写最长 30 秒预扣及终态按 Duration 结算，开发者文档写按输出 `0.05 USD/秒` 并以平台账单为准。三个页面的计价口径应分别保留，终态账单待核验。公开目录的版本、变更记录及稳定性承诺也尚未找到。 [模型广场](https://admin-aigc.yseeai.com/model-marketplace) · [目录 JSON](https://admin-aigc.yseeai.com/admin-api/router/aiModel/marketplace) · [DreamActor 文档](https://admin-aigc.yseeai.com/async/doc?model=dreamactor-m2.0#models-video-dreamactor)

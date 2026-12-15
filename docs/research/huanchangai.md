@@ -1,6 +1,6 @@
 # 英合国内（HC-ATOM）采集调研
 
-实测日期为 2026 年 12 月 15 日（北京时间）。范围为无痕浏览器中的公开导航、模型广场发起的公开读取请求及官方开发者文档。登录前可采集公开模型目录和结构化计费规则，实测 JSON 有 135 条记录，`discount` 全部为 `null`。账号折扣与实际结算需要登录后核对。站点以 HC-ATOM 为名，协议注明由福州欢畅科技有限公司开发和运营。 [首页](https://admin-aigc.huanchangai.com/home) · [模型广场](https://admin-aigc.huanchangai.com/model-marketplace) · [公开目录响应](https://admin-aigc.fzyinghe.com/admin-api/router/aiModel/marketplace) · [用户服务协议](https://admin-aigc.huanchangai.com/agreements/user-service.html)
+实测日期为 2026 年 12 月 15 日（北京时间）。范围为无痕浏览器中的公开导航、模型广场发起的公开读取请求及官方开发者文档。登录前可采集公开模型目录和结构化计费规则，实测 JSON 有 135 条记录，`discount` 全部为 `null`。代理账号折扣见登录后实测，实际结算待核验。站点以 HC-ATOM 为名，协议注明由福州欢畅科技有限公司开发和运营。 [首页](https://admin-aigc.huanchangai.com/home) · [模型广场](https://admin-aigc.huanchangai.com/model-marketplace) · [公开目录响应](https://admin-aigc.fzyinghe.com/admin-api/router/aiModel/marketplace) · [用户服务协议](https://admin-aigc.huanchangai.com/agreements/user-service.html)
 
 ## 已实测的公开页面层级
 
@@ -26,8 +26,10 @@
 
 列表、文档与响应的统计口径待核。实测页面出现两条显示名 `wan2.5-i2v-preview`，一条按次／张、一条按量／秒。随后顶层打开公开 JSON 时只找到按量视频这一条。两次观察未做同一时刻、同一响应与渲染结果逐行对照，当前无法确认差异源于刷新期间的数据变化或页面处理。实现前需核对同一次加载的响应和 DOM，快照保留原始标识和计费形态。 [模型广场](https://admin-aigc.huanchangai.com/model-marketplace) · [公开目录响应](https://admin-aigc.fzyinghe.com/admin-api/router/aiModel/marketplace)
 
-## 登录后待核验
+## 登录后实测：代理模型折扣
 
-1. 使用授权会话进入控制台，沿真实菜单查看是否有模型列表、价格／计费、套餐／账户或企业空间。记录准确菜单名、路径、展开层级和账户上下文。登录页也明确提示用量／成本视图，可在那里核对 Token、次数、费用、任务记录能证明哪些结算口径。 [控制台登录页](https://admin-aigc.huanchangai.com/login?redirect=/index)
-2. 同时对照一个文本模型及一个有多场景或按次规则的模型。核验账号折扣是否有显式比例、已折金额、原价与币种、适用范围（模型、分组、场景、账户或套餐）、生效期，以及取整和叠加规则。公开 `discount=null` 的语义和登录后是否填值待核。 [模型广场](https://admin-aigc.huanchangai.com/model-marketplace) · [公开目录响应](https://admin-aigc.fzyinghe.com/admin-api/router/aiModel/marketplace)
-3. 对实际可见字段确认能否通过授权页面的正常读取取得、是否分页及是否有只读导出。用户服务协议列有使用自动化程序批量访问并干扰正常运营的条款，协议及站方约束应在定采集频率前查清。 [用户服务协议](https://admin-aigc.huanchangai.com/agreements/user-service.html)
+授权代理登录后，控制台首页 `/index` 直接展示「我的模型折扣」。页面说明 `1 = 原价`，支持按模型名或编码搜索、按分组和类型筛选，以及「仅看已配置折扣」。页面显示目录共 135 个模型；局部视图中的条目数取决于筛选。首页加载了 `GET /admin-api/router/agent/models`，响应状态为 HTTP 200；本次校验了页面呈现，接口响应字段尚未逐项核对。 [控制台首页](https://admin-aigc.huanchangai.com/index)
+
+`doubao-seedance-2.0` 的代理折扣倍率为 `0.62`，`doubao-seedance-2.0-mini` 为 `0.25`，`doubao-seedance-2.0-fast` 为 `0.35`。点击 `doubao-seedance-2.0` 的卡片，在同页「计费方式」弹窗看到模型编码、命中规则、按输入视频有无和分辨率区分的八档价格、模板、最小计费、Token 单位及计价和结算币种。例如无输入视频 480p 展示 `46 CNY/1M tokens`，计价和结算均为 `CNY`。页面分别呈现折扣倍率和计费规则，样本未见标注为折后的单价。 [控制台首页](https://admin-aigc.huanchangai.com/index)
+
+采集时可在该站内按模型编码关联代理折扣与计费规则，保留各自来源和账号可见范围。实际账单、折扣对附加费和最低价的适用性、生效期与取整仍待核验。 [控制台首页](https://admin-aigc.huanchangai.com/index)
