@@ -9,7 +9,7 @@
 | 领域模型 | 批次清单、原始文件引用、入库运行、标准模型、站点模型、平台报价与厂商官方报价的关系。定义报价身份、版本、识别失败和变更事件的行为。 |
 | 技术栈 | 单机 Linux、TypeScript、Node.js、Next.js、Playwright、SQLite 和原始 JSON 文件存储。调度与应用接口细节待设计。[首版技术栈](v1-technical-stack.md) |
 | CI | GitHub Actions 自动验证。本地集成测试在隔离容器中使用真实 SQLite 和固定原始 JSON 样本。 |
-| CD | 使用 Docker Compose 部署。迁移前配套备份、镜像回滚和授权会话持久化原则已确认。按变化范围构建和部署的方案待确认。[首版技术栈](v1-technical-stack.md) |
+| CD | 使用 Docker Compose 部署。迁移前配套备份、镜像回滚和授权会话持久化原则已确认。按变化范围独立构建和发布 Web 与 Worker，部署按镜像摘要更新受影响服务。[首版技术栈](v1-technical-stack.md) |
 | 非功能性设计 | 确认每日运行时限、并发与重试、原始文件保留和恢复、凭据与会话管理、运行状态与告警。首版按本人使用设计，数据查询权限暂缓。 |
 
 采集与入库边界见[版本化入库决策](../adr/0002-site-specific-processing.md)。领域模型以[统一数据模型草案](unified-model.md)为起点。
