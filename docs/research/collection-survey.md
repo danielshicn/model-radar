@@ -23,4 +23,4 @@
 
 使用两个独立的全新 Chrome 无头配置访问登录页。两站均渲染了用户名、密码输入框、图形验证码及其输入框。复测仅观察登录页，未提交登录表单。可读取代理折扣的服务账号或官方机器认证入口尚未验证。 [国内登录页](https://admin-aigc.huanchangai.com/login?redirect=/index) · [国际登录页](https://admin-aigc.yseeai.com/login?redirect=/index)
 
-下一项验证是人工完成登录后，能否由独立的无头 Playwright 进程恢复授权会话并读取「我的模型折扣」。验证点包括两站各自的会话隔离、跨进程复用，以及会话失效后只补采折扣来源。 [国内控制台](https://admin-aigc.huanchangai.com/index) · [国际控制台](https://admin-aigc.yseeai.com/index)
+跨进程复用已通过。两站分别在独立的 Chrome 浏览器配置中人工登录，关闭有界面进程后，各自启动新的无头 Playwright 进程，复用对应配置并从「我的模型折扣」读到一条模型级折扣。国内样本为 `doubao-seedance-2.0`，国际样本为 `gpt-image-2`。这次验证覆盖了登录后的即时进程重启，跨天有效期和会话失效后的补采流程待实测。 [国内控制台](https://admin-aigc.huanchangai.com/index) · [国际控制台](https://admin-aigc.yseeai.com/index)
