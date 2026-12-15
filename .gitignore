@@ -2,3 +2,5 @@ node_modules/
 .model-radar/
 *.sqlite
 *.sqlite-*
+.next/
+next-env.d.ts

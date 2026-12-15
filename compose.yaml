@@ -1,5 +1,68 @@
+x-radar-user: &radar-user "${RADAR_UID:-1000}:${RADAR_GID:-1000}"
+x-radar-data: &data-volume
+  type: bind
+  source: ${RADAR_DATA_HOST:-${HOME}/.local/share/model-radar/data}
+  target: /var/lib/radar
+  bind:
+    create_host_path: false
+x-radar-profiles: &profile-volume
+  type: bind
+  source: ${RADAR_PROFILE_HOST:-${HOME}/.local/share/model-radar/profiles}
+  target: /var/lib/radar-profiles
+  bind:
+    create_host_path: false
+x-radar-runtime: &radar-runtime
+  user: *radar-user
+  init: true
+  environment:
+    HOME: /tmp
+  tmpfs:
+    - /tmp:mode=1777
+
 services:
+  web:
+    <<: *radar-runtime
+    image: ${RADAR_WEB_IMAGE:-model-radar-local-web}
+    build:
+      context: .
+      target: web
+    ports:
+      - "127.0.0.1:${RADAR_WEB_PORT:-3000}:3000"
+    volumes:
+      - *data-volume
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/api/radar').then(response => { if (!response.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      start_period: 5s
+      interval: 5s
+      timeout: 3s
+      retries: 4
+  worker:
+    <<: *radar-runtime
+    profiles: [operations]
+    image: ${RADAR_WORKER_IMAGE:-model-radar-local-worker}
+    build:
+      context: .
+      target: worker
+    shm_size: 256mb
+    volumes:
+      - *data-volume
+      - *profile-volume
+  login:
+    <<: *radar-runtime
+    profiles: [operations]
+    build:
+      context: .
+      target: login
+    shm_size: 256mb
+    ports:
+      - "127.0.0.1:${RADAR_LOGIN_PORT:-6080}:6080"
+    volumes:
+      - *data-volume
+      - *profile-volume
   integration:
+    image: model-radar-local-integration
+    profiles: [test]
     build:
       context: .
       target: integration

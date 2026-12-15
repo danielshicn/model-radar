@@ -9,3 +9,12 @@
 !src/**
 !test/
 !test/**
+!apps/
+!apps/web/
+!apps/web/package.json
+!apps/web/tsconfig.json
+!apps/web/*.mjs
+!apps/web/app/
+!apps/web/app/**
+!ops/
+!ops/**

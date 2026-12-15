@@ -2,7 +2,7 @@ import type { Db } from './db.js';
 import type { Output } from './contracts.js';
 import type { Batch, Snapshot } from './snapshots.js';
 
-export const hours48 = 48 * 60 * 60 * 1000;
+import { hours48 } from './read-store.js';
 type Position = { observed_at: string; batch_id: string };
 type StoredModel = Position & { model_code: string; data: string; active: number; missing_since: string | null };
 type StoredQuote = Position & { model_code: string; quote_key: string; data: string; pointer: string; active: number };

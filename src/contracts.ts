@@ -1,7 +1,6 @@
-import AjvModule from 'ajv';
+import { Ajv } from 'ajv';
 import type { Site } from './snapshots.js';
 
-const Ajv = AjvModule.default;
 const ajv = new Ajv({ strict: true, allErrors: true });
 const text = { type: 'string', minLength: 1 };
 const object = { type: 'object' };

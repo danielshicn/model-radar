@@ -1,0 +1,105 @@
+name: Publish private Model Radar images
+on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Previous release commit for change detection. Leave blank to publish both images.
+        type: string
+      previous_web:
+        description: Previous Web image digest (sha256:...) when carrying over Web.
+        type: string
+      previous_worker:
+        description: Previous Worker image digest (sha256:...) when carrying over Worker.
+        type: string
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: model-radar-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: scope
+        env:
+          BASE: ${{ inputs.base }}
+          PREVIOUS_WEB: ${{ inputs.previous_web }}
+          PREVIOUS_WORKER: ${{ inputs.previous_worker }}
+        run: |
+          [[ -z "$BASE" || "$BASE" =~ ^[a-f0-9]{40}$ ]]
+          scope=$(ops/release-scope.sh "$BASE" "$GITHUB_SHA")
+          printf '%s\n' "$scope" >> "$GITHUB_OUTPUT"
+          if grep -qx 'web=false' <<< "$scope"; then [[ "$PREVIOUS_WEB" =~ ^sha256:[0-9a-f]{64}$ ]]; fi
+          if grep -qx 'worker=false' <<< "$scope"; then [[ "$PREVIOUS_WORKER" =~ ^sha256:[0-9a-f]{64}$ ]]; fi
+          echo "prefix=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - name: Check target package visibility
+        run: |
+          owner=${GITHUB_REPOSITORY%/*}
+          name=${GITHUB_REPOSITORY#*/}
+          type=$(gh api "users/$owner" --jq .type)
+          namespace=users
+          if [[ "$type" == Organization ]]; then namespace=orgs; fi
+          for component in web worker; do
+            if result=$(gh api "$namespace/$owner/packages/container/${name,,}-$component" --jq .visibility 2>&1); then
+              [[ "$result" == private ]]
+            else
+              [[ "$result" == *'HTTP 404'* ]]
+            fi
+          done
+          echo "RADAR_PACKAGE_NAMESPACE=$namespace" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - id: web
+        if: steps.scope.outputs.web == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: web
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.scope.outputs.prefix }}-web:${{ github.sha }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha,scope=radar-web
+          cache-to: type=gha,scope=radar-web,mode=max
+      - id: worker
+        if: steps.scope.outputs.worker == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: worker
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.scope.outputs.prefix }}-worker:${{ github.sha }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha,scope=radar-worker
+          cache-to: type=gha,scope=radar-worker,mode=max
+      - name: Verify private images and record deployment digests
+        env:
+          PREFIX: ${{ steps.scope.outputs.prefix }}
+          WEB: ${{ steps.web.outputs.digest || inputs.previous_web }}
+          WORKER: ${{ steps.worker.outputs.digest || inputs.previous_worker }}
+        run: |
+          owner=${GITHUB_REPOSITORY%/*}
+          name=${GITHUB_REPOSITORY#*/}
+          for component in web worker; do
+            visibility=$(gh api "$RADAR_PACKAGE_NAMESPACE/$owner/packages/container/${name,,}-$component" --jq .visibility)
+            [[ "$visibility" == private ]]
+          done
+          docker buildx imagetools inspect "$PREFIX-web@$WEB" >/dev/null
+          docker buildx imagetools inspect "$PREFIX-worker@$WORKER" >/dev/null
+          printf 'RADAR_WEB_IMAGE=%s-web@%s\nRADAR_WORKER_IMAGE=%s-worker@%s\n' "$PREFIX" "$WEB" "$PREFIX" "$WORKER" > release.env
+      - uses: actions/upload-artifact@v4
+        with:
+          name: radar-release-${{ github.sha }}
+          path: release.env

@@ -1,5 +1,6 @@
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { createBackup, restoreBackup, verifyBackup } from './backup.js';
 import { collect } from './collect.js';
 import { openDatabase } from './db.js';
 import { discountAvailability, ingest } from './ingest.js';
@@ -7,21 +8,32 @@ import { sites, sources, type Site } from './snapshots.js';
 
 async function main() {
   const { positionals: [command, target, ...extra], values } = parseArgs({ allowPositionals: true, options: {
-    source: { type: 'string' }, apply: { type: 'boolean' }, input: { type: 'string' }, transform: { type: 'string' }, output: { type: 'string' },
+    to: { type: 'string' }, source: { type: 'string' }, apply: { type: 'boolean' }, input: { type: 'string' }, transform: { type: 'string' }, output: { type: 'string' },
   } });
   const versionFlags = [values.input, values.transform, values.output];
-  if (extra.length || !target || !['collect', 'ingest', 'replay', 'status', 'inspect'].includes(command) ||
+  if (extra.length || (command === 'migrate' ? !!target : !target) || !['collect', 'ingest', 'replay', 'status', 'inspect', 'backup', 'verify-backup', 'restore', 'migrate'].includes(command) ||
     (command !== 'replay' && (values.apply || versionFlags.some(Boolean))) || (command !== 'collect' && values.source)) {
     throw new Error('invalid_command');
   }
+  if ((command === 'restore') !== !!values.to) throw new Error('invalid_destination');
   if ((command === 'collect' || command === 'status') && !Object.hasOwn(sites, target)) throw new Error('unknown_site');
   const selected = values.source === undefined ? sources : sources.filter((entry) => entry === values.source);
   if (!selected.length) throw new Error('unknown_source');
   if (command === 'replay' && !versionFlags.every(Boolean)) throw new Error('replay_requires_all_versions');
   const home = resolve(process.env.RADAR_DATA_DIR ?? '.model-radar');
+  if (command === 'backup' || command === 'verify-backup' || command === 'restore') {
+    const result = command === 'backup' ? await createBackup(home, target) : command === 'restore'
+      ? await restoreBackup(target, values.to!) : await verifyBackup(target);
+    console.log(JSON.stringify(result));
+    return;
+  }
   const root = join(home, 'raw');
   const db = openDatabase(join(home, 'radar.sqlite'));
   try {
+    if (command === 'migrate') {
+      console.log(JSON.stringify({ migrations: db.prepare('SELECT name FROM migrations ORDER BY name').pluck().all() }));
+      return;
+    }
     if (command === 'status') {
       const states = db.prepare('SELECT * FROM source_state WHERE site = ? ORDER BY source').all(target);
       console.log(JSON.stringify({ site: db.prepare('SELECT * FROM site_state WHERE site = ?').get(target) ?? null,

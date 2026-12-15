@@ -7,7 +7,7 @@
     "node": "24.x"
   },
   "scripts": {
-    "radar": "tsx src/cli.ts",
+    "radar": "ops/radar-lock.sh tsx src/cli.ts",
     "check": "tsc --noEmit",
     "test": "vitest run"
   },

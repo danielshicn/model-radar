@@ -1,7 +1,7 @@
 import type { Db } from './db.js';
 import { resolveVersion, type Issue, type Version, type VersionSelection } from './contracts.js';
-import { applyObservation, hours48 } from './apply-observation.js';
-import { readSnapshot, timestamp, type Site, type Batch, type Snapshot } from './snapshots.js';
+import { applyObservation } from './apply-observation.js';
+import { readSnapshot, timestamp, type Batch, type Snapshot } from './snapshots.js';
 import { transform } from './transform.js';
 
 type SourceOutcome = 'skipped' | 'failed' | 'committed' | 'duplicate' | 'preview';
@@ -121,10 +121,4 @@ export function ingest(db: Db, root: string, batchId: string, mode: 'ingest' | '
   return { runId, version, results };
 }
 
-export function discountAvailability(db: Db, site: Site, at = timestamp()) {
-  const row = db.prepare("SELECT login_required, last_success_at FROM source_state WHERE site = ? AND source = 'discount'")
-    .get(site) as { login_required: number; last_success_at: string | null } | undefined;
-  if (row?.login_required) return 'login-required';
-  if (!row?.last_success_at) return 'unknown';
-  return Date.parse(at) - Date.parse(row.last_success_at) > hours48 ? 'expired' : 'available';
-}
+export { discountAvailability } from './read-store.js';
