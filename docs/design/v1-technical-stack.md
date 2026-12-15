@@ -5,6 +5,7 @@
 - 首版部署在一台长期在线的 Linux 主机上，采集、入库和查询同机运行。英合浏览器会话过期时，在该主机对应的浏览器环境内人工续登。
 - 使用 TypeScript 和 Node.js。Playwright 用于浏览器采集，JSON Schema 与 Ajv 用于校验入库数据契约。
 - SQLite 存储批次清单、入库运行、报价及历史、事件记录。原始 JSON 按站点与批次保存为文件，批次清单保存文件引用。恢复时使用配套的数据库和原始文件备份。
+- 前端使用 Next.js、React 和 Tailwind CSS，包管理使用 pnpm，测试使用 Vitest。Vite 作为 Vitest 的工具链使用。Next.js 应用采用 `create-next-app` 脚手架建议，开发与构建使用 `next dev` 和 `next build`。
 
 ## 集成测试数据库建议
 
@@ -14,6 +15,6 @@ H2 是另一种数据库引擎，SQL 方言、约束和事务行为与 SQLite �
 
 ## 待确认
 
-- 后端 HTTP 框架与采集、入库命令的组织方式。
-- 首版前端框架与开发脚手架。
-- 仓库结构、包管理和测试入口。
+- 后端边界建议采用 Next.js App Router 和 Route Handlers 提供界面与查询 API，采集、补采和重放继续使用独立 CLI。Web 和 CLI 通过 pnpm workspace 共享领域模型、数据契约与入库逻辑。
+- SQLite 建议采用 `better-sqlite3` 与有序 SQL 迁移，固定 Node.js LTS 和 pnpm 版本。生产与 Vitest 集成测试执行同一套迁移，并在目标 Linux 环境验证原生驱动可用性。
+- CI 建议用 GitHub Actions 执行锁文件安装、静态检查、Vitest、Next.js 构建及基于本地测试数据的 Playwright 冒烟测试。CD 建议先由操作者选择版本部署，再由 Linux 的 systemd 管理 Web 服务和每日采集定时任务。发布与回滚方案待确认。
