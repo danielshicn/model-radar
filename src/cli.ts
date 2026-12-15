@@ -1,0 +1,57 @@
+import { join, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+import { collect } from './collect.js';
+import { openDatabase } from './db.js';
+import { discountAvailability, ingest } from './ingest.js';
+import { sites, sources, type Site } from './snapshots.js';
+
+async function main() {
+  const { positionals: [command, target, ...extra], values } = parseArgs({ allowPositionals: true, options: {
+    source: { type: 'string' }, apply: { type: 'boolean' }, input: { type: 'string' }, transform: { type: 'string' }, output: { type: 'string' },
+  } });
+  const versionFlags = [values.input, values.transform, values.output];
+  if (extra.length || !target || !['collect', 'ingest', 'replay', 'status', 'inspect'].includes(command) ||
+    (command !== 'replay' && (values.apply || versionFlags.some(Boolean))) || (command !== 'collect' && values.source)) {
+    throw new Error('invalid_command');
+  }
+  if ((command === 'collect' || command === 'status') && !Object.hasOwn(sites, target)) throw new Error('unknown_site');
+  const selected = values.source === undefined ? sources : sources.filter((entry) => entry === values.source);
+  if (!selected.length) throw new Error('unknown_source');
+  if (command === 'replay' && !versionFlags.every(Boolean)) throw new Error('replay_requires_all_versions');
+  const home = resolve(process.env.RADAR_DATA_DIR ?? '.model-radar');
+  const root = join(home, 'raw');
+  const db = openDatabase(join(home, 'radar.sqlite'));
+  try {
+    if (command === 'status') {
+      const states = db.prepare('SELECT * FROM source_state WHERE site = ? ORDER BY source').all(target);
+      console.log(JSON.stringify({ site: db.prepare('SELECT * FROM site_state WHERE site = ?').get(target) ?? null,
+        sources: states, discount: discountAvailability(db, target as Site),
+        recentBatches: db.prepare('SELECT id, started_at, finished_at FROM batches WHERE site = ? ORDER BY started_at DESC LIMIT 10').all(target) }, null, 2));
+      return;
+    }
+    if (command === 'inspect') {
+      const batch = db.prepare('SELECT * FROM batches WHERE id = ?').get(target);
+      if (!batch) throw new Error('unknown_batch');
+      const snapshots = db.prepare('SELECT * FROM batch_sources WHERE batch_id = ? ORDER BY source').all(target);
+      const runs = db.prepare('SELECT * FROM ingest_runs WHERE batch_id = ? ORDER BY id').all(target) as { id: number }[];
+      const outcomes = db.prepare('SELECT source, outcome, import_id, reason, issues FROM run_sources WHERE run_id = ? ORDER BY source');
+      console.log(JSON.stringify({ batch, snapshots, runs: runs.map((run) => ({ ...run, sources: outcomes.all(run.id) })) }, null, 2));
+      return;
+    }
+    const batchId = command === 'collect' ? await collect(db, root, target as Site, selected, process.env.RADAR_PROFILE_DIR) : target;
+    const mode = command === 'replay' ? values.apply ? 'replay' : 'preview' : 'ingest';
+    const version = command === 'replay' ? { input: values.input!, transform: values.transform!, output: values.output! } : undefined;
+    const result = ingest(db, root, batchId, mode, version);
+    console.log(JSON.stringify({ batchId, ...result }, null, 2));
+    if (result.results.some(({ outcome, issues, reason }) => outcome === 'failed' || !!issues?.length || reason)) process.exitCode = 2;
+  } finally { db.close(); }
+}
+
+process.umask(0o077);
+try { await main(); }
+catch (error) {
+  const message = (error as Error).message;
+  // Paths, SQL errors, Playwright traces and response data can contain private details.
+  console.error(/^[a-z_]+$/.test(message) ? message : 'command_failed');
+  process.exitCode = 1;
+}

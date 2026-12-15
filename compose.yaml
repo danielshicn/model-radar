@@ -1,0 +1,9 @@
+services:
+  integration:
+    build:
+      context: .
+      target: integration
+    network_mode: none
+    shm_size: 256mb
+    tmpfs:
+      - /tmp:mode=1777

@@ -1,0 +1,8 @@
+{
+  "code": 200,
+  "msg": "synthetic",
+  "data": [
+    {"innerCode":"gpt-image-2","name":"Synthetic image model","configured":true,"discount":"0.80"},
+    {"innerCode":"Synthetic-Video","name":"Synthetic video model","configured":false,"discount":null}
+  ]
+}

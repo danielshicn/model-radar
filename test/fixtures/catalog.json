@@ -1,0 +1,14 @@
+{
+  "code": 200,
+  "msg": "synthetic",
+  "data": [
+    {"innerCode":"gpt-image-2","name":"Synthetic image model","modelType":"IMAGE","groupName":"Images","billingRule":{
+      "exchangeRate":"7","pricingCurrency":"USD","settlementCurrency":"CNY","inputPricePerMillion":"5.00",
+      "outputPricePerMillion":"0","surcharges":[{"code":"gen","metricKey":"generated_images","unitPrice":"0.20","unitSize":1}]
+    }},
+    {"innerCode":"Synthetic-Video","name":"Synthetic video model","billingRule":{
+      "pricingCurrency":"CNY","settlementCurrency":"CNY","displayMode":"VIDEO_SCENARIOS",
+      "scenarioRules":[{"sceneCode":"t2v_480","inputMode":"TEXT","resolution":"480p","pricePerSecond":"0.05"}]
+    }}
+  ]
+}
