@@ -1,6 +1,14 @@
 # 鱼鱼连线（YYLX）模型目录调研
 
-采样日期为 2026-12-15。本次会话访问模型广场和官网定价页调用的目录接口均收到 `403 Forbidden`。官网公开脚本确认了定价页预期读取的分组、模型名称和价格字段。实时目录条目、详情页和响应样本仍待核实。 [模型广场](https://app.yylx.io/model-plaza) · [官网定价](https://yylx.io/pricing/#price-details) · [目录接口](https://app.yylx.io/api/v1/model-plaza)
+采样日期为 2026-12-15。初次访问收到 `403`，随后在新无痕浏览器标签页按「官网定价 → 模型广场」的顺序访问，两页均渲染了实时定价。两次结果差异的原因未确认。 [模型广场](https://app.yylx.io/model-plaza) · [官网定价](https://yylx.io/pricing/#price-details)
+
+## 浏览器复测
+
+- 官网定价页自然发起 `/api/v1/model-plaza`，浏览器记录为 HTTP `200`。模型广场自然发起带 `timezone=Asia%2FShanghai` 的同端点请求，也记录为 `200`。可用 Playwright 复现正常导航，优先保存页面实际取得的业务响应，并与渲染表格交叉核对。本轮验证了请求状态与页面数据，响应体字段仍待逐项核对。 [官网定价](https://yylx.io/pricing/#price-details) · [模型广场](https://app.yylx.io/model-plaza)
+- 广场渲染 9 个分组、108 条分组内报价行，提供平台、分组、费率和模型筛选。公开表格并列展示折后价、官方参考价与费率，涵盖输入、输出、缓存读取、分时长的缓存写入，以及按图片分辨率计费。`gpt-6-astra` 在 GPT Codex 标准组的输入折后价按 `272K` 分档，为 `1` 和 `2 USD / 百万 Token`。同名条目可跨组出现，应保留分组。 [模型广场](https://app.yylx.io/model-plaza)
+- 此次页面未发现分页按钮。抽查的模型行只有复制模型 ID 的按钮，独立模型详情或更深层页面仍未核实。站点提示登录后可见专属分组和个人费率。 [模型广场](https://app.yylx.io/model-plaza)
+
+## 初次调研记录
 
 ## 公开页面与接口
 
