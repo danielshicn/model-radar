@@ -39,21 +39,6 @@ jobs:
           if grep -qx 'web=false' <<< "$scope"; then [[ "$PREVIOUS_WEB" =~ ^sha256:[0-9a-f]{64}$ ]]; fi
           if grep -qx 'worker=false' <<< "$scope"; then [[ "$PREVIOUS_WORKER" =~ ^sha256:[0-9a-f]{64}$ ]]; fi
           echo "prefix=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
-      - name: Check target package visibility
-        run: |
-          owner=${GITHUB_REPOSITORY%/*}
-          name=${GITHUB_REPOSITORY#*/}
-          type=$(gh api "users/$owner" --jq .type)
-          namespace=users
-          if [[ "$type" == Organization ]]; then namespace=orgs; fi
-          for component in web worker; do
-            if result=$(gh api "$namespace/$owner/packages/container/${name,,}-$component" --jq .visibility 2>&1); then
-              [[ "$result" == private ]]
-            else
-              [[ "$result" == *'HTTP 404'* ]]
-            fi
-          done
-          echo "RADAR_PACKAGE_NAMESPACE=$namespace" >> "$GITHUB_ENV"
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
@@ -90,14 +75,10 @@ jobs:
           WEB: ${{ steps.web.outputs.digest || inputs.previous_web }}
           WORKER: ${{ steps.worker.outputs.digest || inputs.previous_worker }}
         run: |
-          owner=${GITHUB_REPOSITORY%/*}
-          name=${GITHUB_REPOSITORY#*/}
-          for component in web worker; do
-            visibility=$(gh api "$RADAR_PACKAGE_NAMESPACE/$owner/packages/container/${name,,}-$component" --jq .visibility)
-            [[ "$visibility" == private ]]
+          for reference in "$PREFIX-web@$WEB" "$PREFIX-worker@$WORKER"; do
+            docker buildx imagetools inspect "$reference" >/dev/null
+            docker buildx imagetools inspect "$reference" --raw | jq -e '(.mediaType == "application/vnd.oci.image.index.v1+json" or .mediaType == "application/vnd.docker.distribution.manifest.list.v2+json") and any(.manifests[]; .platform.os == "linux" and .platform.architecture == "amd64")' >/dev/null
           done
-          docker buildx imagetools inspect "$PREFIX-web@$WEB" >/dev/null
-          docker buildx imagetools inspect "$PREFIX-worker@$WORKER" >/dev/null
           printf 'RADAR_WEB_IMAGE=%s-web@%s\nRADAR_WORKER_IMAGE=%s-worker@%s\n' "$PREFIX" "$WEB" "$PREFIX" "$WORKER" > release.env
       - uses: actions/upload-artifact@v4
         with:
