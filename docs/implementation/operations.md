@@ -65,7 +65,9 @@ docker compose run --rm -v "$recovery:/recovery" worker restore /recovery/before
 
 本地与 GitHub CI 均运行 `ops/verify-local.sh`。它使用隔离的测试数据完成类型检查、SQLite 集成测试、备份后迁移、恢复和站点 Web 冒烟测试。
 
-发布工作流 `Publish private Model Radar images` 手动触发。首次发布同时构建两个镜像。后续填入上次发布 commit 和两个摘要，工作流计算变更范围，发布受影响的镜像，沿用其余摘要，检查包可见性并输出 `release.env`。镜像目标为 Linux amd64。GHCR 部署主机需要已有读取私有包的认证。
+发布工作流 `Publish private Model Radar images` 手动触发。首次发布同时构建两个镜像。后续填入上次发布 commit 和两个摘要，工作流计算变更范围，发布受影响的镜像，沿用其余摘要，推送前和生成 `release.env` 前检查 GHCR 是否拒绝匿名读取。已有公开包不能恢复为私有，可设置仓库变量 `RADAR_GHCR_PACKAGE_PREFIX` 使用新的包名前缀。更换包名时按首次发布填写输入。镜像目标为 Linux amd64。GHCR 部署主机需要已有读取私有包的认证。
+
+首次发布前，从私有发布仓库或具有包写权限的账号预建两个私有包，分别保留一个 `private-bootstrap` 镜像标签，并授予本仓库 Actions 写权限。发布会检查该标签可用且包拒绝匿名读取，避免由公开源码仓库创建镜像包。
 
 ```sh
 ops/deploy-release.sh /path/to/new/release.env /path/to/previous/release.env

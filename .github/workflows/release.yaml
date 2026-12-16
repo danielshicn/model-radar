@@ -32,19 +32,37 @@ jobs:
           BASE: ${{ inputs.base }}
           PREVIOUS_WEB: ${{ inputs.previous_web }}
           PREVIOUS_WORKER: ${{ inputs.previous_worker }}
+          PACKAGE_PREFIX: ${{ vars.RADAR_GHCR_PACKAGE_PREFIX }}
         run: |
           [[ -z "$BASE" || "$BASE" =~ ^[a-f0-9]{40}$ ]]
           scope=$(ops/release-scope.sh "$BASE" "$GITHUB_SHA")
           printf '%s\n' "$scope" >> "$GITHUB_OUTPUT"
           if grep -qx 'web=false' <<< "$scope"; then [[ "$PREVIOUS_WEB" =~ ^sha256:[0-9a-f]{64}$ ]]; fi
           if grep -qx 'worker=false' <<< "$scope"; then [[ "$PREVIOUS_WORKER" =~ ^sha256:[0-9a-f]{64}$ ]]; fi
-          echo "prefix=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+          owner=${GITHUB_REPOSITORY%/*}
+          prefix=${PACKAGE_PREFIX:-${GITHUB_REPOSITORY#*/}}
+          [[ "$prefix" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]]
+          echo "prefix=ghcr.io/${owner,,}/$prefix" >> "$GITHUB_OUTPUT"
+      - name: Reject anonymously readable package targets
+        env:
+          PREFIX: ${{ steps.scope.outputs.prefix }}
+        run: ops/check-ghcr-anonymous.sh "$PREFIX-web" "$PREFIX-worker"
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
+      - name: Verify private package targets exist before pushing
+        env:
+          PREFIX: ${{ steps.scope.outputs.prefix }}
+        run: |
+          for component in web worker; do
+            if ! docker buildx imagetools inspect "$PREFIX-$component:private-bootstrap" >/dev/null; then
+              echo "::error::Provision the private package $PREFIX-$component with a private-bootstrap tag and grant this repository write access."
+              exit 1
+            fi
+          done
       - id: web
         if: steps.scope.outputs.web == 'true'
         uses: docker/build-push-action@v6
@@ -75,6 +93,7 @@ jobs:
           WEB: ${{ steps.web.outputs.digest || inputs.previous_web }}
           WORKER: ${{ steps.worker.outputs.digest || inputs.previous_worker }}
         run: |
+          ops/check-ghcr-anonymous.sh "$PREFIX-web" "$PREFIX-worker"
           for reference in "$PREFIX-web@$WEB" "$PREFIX-worker@$WORKER"; do
             docker buildx imagetools inspect "$reference" >/dev/null
             docker buildx imagetools inspect "$reference" --raw | jq -e '(.mediaType == "application/vnd.oci.image.index.v1+json" or .mediaType == "application/vnd.docker.distribution.manifest.list.v2+json") and any(.manifests[]; .platform.os == "linux" and .platform.architecture == "amd64")' >/dev/null
