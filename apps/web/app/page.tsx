@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { auditLog, isSite, modelDetail, modelIndex, siteNames, withReadStore } from '../../../src/read-store';
+import { auditLog, isSite, modelDetail, modelIndex, siteNames, withReadStore } from 'model-radar/read-store';
 import { offset } from './query';
 
 export const dynamic = 'force-dynamic';
@@ -51,9 +51,11 @@ function Detail({ detail, start }: { detail: NonNullable<ReturnType<typeof model
     <div className="summary"><span>代理折扣 {discountLabels[detail.discount]}</span><span>厂商官方报价 未知</span></div>
     <h2>{detail.siteActive ? '当前报价与折扣' : '最近报价与折扣（站点未确认在线）'}</h2><Quotes rows={detail.current}/>
     <h2>同口径公开价</h2>{detail.comparison.length ? <Table headers={['计费项与条件', '本站', '对照站']}>
-      {detail.comparison.map(({ local, other }) => <tr key={`${other.site}/${other.quote.code}/${other.quote.key}`}>
-        <td>{local.metric} · {local.unit}<br/><small>{JSON.stringify(local.conditions)}</small></td>
-        <td>{amount(local)}</td><td><Link href={modelHref(other.site, other.quote.code)}>{siteNames[other.site]} · {amount(other.quote)}</Link></td></tr>)}
+      {detail.comparison.map(({ local, other, conditions }) => <tr key={`${other.site}/${other.quote.code}/${other.quote.key}`}>
+        <td>{local.metric} · {local.unit}<br/><small>{JSON.stringify(conditions)}</small></td>
+        <td>{amount(local)}<br/><small>结算 {local.settlementCurrency}</small></td>
+        <td><Link href={modelHref(other.site, other.quote.code)}>{siteNames[other.site]} · {amount(other.quote)}</Link><br/>
+          <small>结算 {other.quote.settlementCurrency}</small></td></tr>)}
     </Table> : <p className="empty surface muted">暂无可对齐的公开价</p>}
     <h2>报价历史</h2><Quotes rows={detail.history} history/><Pager start={start} step={100} more={detail.historyMore} filter={{ site: detail.site, code: detail.code }}/>
   </>;

@@ -21,6 +21,11 @@ docker run --rm --network none --user "$RADAR_UID:$RADAR_GID" \
   model-radar-local-integration node --import tsx test/seed-release.ts
 docker compose run --rm --volume "$workspace/recovery:/recovery" worker backup /recovery/backup
 docker compose run --rm --volume "$workspace/recovery:/recovery" worker verify-backup /recovery/backup
+docker compose run --rm worker status huanchangai >/dev/null
+status=0
+message=$(docker compose run --rm worker ingest unused 2>&1) || status=$?
+test "$status" -eq 1
+printf '%s\n' "$message" | grep -x 'migration_required'
 (
   flock --exclusive 9
   status=0

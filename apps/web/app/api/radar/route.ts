@@ -1,4 +1,4 @@
-import { auditLog, isSite, modelDetail, modelIndex, withReadStore } from '../../../../../src/read-store';
+import { auditLog, isSite, modelDetail, modelIndex, withReadStore } from 'model-radar/read-store';
 import { offset } from '../../query';
 
 export const dynamic = 'force-dynamic';

@@ -1,5 +1,5 @@
 import type { Db } from './db.js';
-import { resolveVersion, type Issue, type Version, type VersionSelection } from './contracts.js';
+import { dailyVersion, resolveVersion, type Issue, type Version, type VersionSelection } from './contracts.js';
 import { applyObservation } from './apply-observation.js';
 import { readSnapshot, timestamp, type Batch, type Snapshot } from './snapshots.js';
 import { transform } from './transform.js';
@@ -100,7 +100,7 @@ export function ingest(db: Db, root: string, batchId: string, mode: 'ingest' | '
   selected?: VersionSelection) {
   const batch = db.prepare('SELECT * FROM batches WHERE id = ?').get(batchId) as Batch | undefined;
   if (!batch) throw new Error('unknown_batch');
-  const version = resolveVersion(batch.site, selected);
+  const version = selected ? resolveVersion(batch.site, selected) : dailyVersion(batch.site, {});
   const runId = db.prepare(`INSERT INTO ingest_runs (batch_id, input_version, transform_version, output_version, registry_version, mode, started_at)
     VALUES (?, ?, ?, ?, ?, ?, ?)`).run(batchId, version.input, version.transform, version.output, version.registry, mode, timestamp()).lastInsertRowid;
   const snapshots = db.prepare('SELECT * FROM batch_sources WHERE batch_id = ? ORDER BY source').all(batchId) as Snapshot[];

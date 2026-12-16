@@ -2,6 +2,7 @@ import { inputSchemas, outputSchemas } from './contracts.js';
 import type { InputSchema, Mode, Output, OutputSchema, Quote, Version } from './contracts.js';
 import { recognize } from './standard-models.js';
 import type { Site, Source } from './snapshots.js';
+import { tierKey } from './quote-identity.js';
 
 type ObjectData = Record<string, unknown>;
 const tokenFields = {
@@ -27,7 +28,7 @@ function conditions(data: ObjectData, keys: string[]) {
   return Object.fromEntries(keys.filter((key) => data[key] != null).map((key) => [key, data[key]]));
 }
 
-function convertBilling(code: string, row: ObjectData, pointer: string, output: Output, schema: OutputSchema) {
+function convertBilling(code: string, row: ObjectData, pointer: string, output: Output, schema: OutputSchema, current: boolean) {
   const rule = row.billingRule;
   const before = output.quotes.length;
   function issue(path: string, reason: string) {
@@ -46,7 +47,7 @@ function convertBilling(code: string, row: ObjectData, pointer: string, output: 
         amount, priceStatus: amount === null ? 'unknown' : 'known', conditions: { ...conditions(row, ['groupName']), ...dimensions },
       };
       if (!schema.quote(quote)) throw new Error('invalid_quote_fields');
-      if (!['multiplier', 'unknown'].includes(unit) && (!quote.pricingCurrency || !quote.settlementCurrency)) {
+      if ((!current || amount !== null) && !['multiplier', 'unknown'].includes(unit) && (!quote.pricingCurrency || !quote.settlementCurrency)) {
         throw new Error('missing_currency');
       }
       output.quotes.push(quote);
@@ -81,7 +82,10 @@ function convertBilling(code: string, row: ObjectData, pointer: string, output: 
 
   function tokens(data: ObjectData, path: string, mode: Mode, prefix: string, dimensions: ObjectData) {
     for (const [field, metric] of Object.entries(tokenFields)) {
-      if (data[field] != null) add(data, `${path}/${field}`, mode, `${prefix}/${metric}`, metric, 'million-tokens', data[field], dimensions);
+      if (data[field] != null || (current && Object.hasOwn(data, field))) {
+        const key = current && mode === 'token-tier' ? tierKey(dimensions, metric) : `${prefix}/${metric}`;
+        add(data, `${path}/${field}`, mode, key, metric, 'million-tokens', data[field], dimensions);
+      }
     }
   }
 
@@ -111,7 +115,7 @@ function convertBilling(code: string, row: ObjectData, pointer: string, output: 
     const dimensions = { ...exchange, ...conditions(scenario, ['inputMode', 'resolution']) };
     tokens(scenario, path, 'video-scenario', key, dimensions);
     for (const [field, metric] of [['pricePerSecond', 'output'], ['inputPricePerSecond', 'input']]) {
-      if (scenario[field] != null) {
+      if (scenario[field] != null || (current && Object.hasOwn(scenario, field))) {
         add(scenario, `${path}/${field}`, 'video-scenario', `${key}/${metric}-seconds`, metric, 'second', scenario[field], dimensions);
       }
     }
@@ -124,12 +128,14 @@ function convertBilling(code: string, row: ObjectData, pointer: string, output: 
       'price-multiplier', 'multiplier', band.priceMultiplier, { ...conditions(band, ['windows', 'defaultBand']), ...conditions(rule, ['timeZone']) });
   });
   for (const [data, field, path] of [[rule, 'minPrice', root], [row, 'minCharge', pointer]] as const) {
-    if (data[field] != null) add(data, `${path}/${field}`, 'minimum-charge', `minimum/${field}`, 'minimum', 'charge', data[field], exchange);
+    if (data[field] != null || (current && Object.hasOwn(data, field))) {
+      add(data, `${path}/${field}`, 'minimum-charge', `minimum/${field}`, 'minimum', 'charge', data[field], exchange);
+    }
   }
   if (output.quotes.length === before) issue(root, 'pricing_mode_unsupported');
 }
 
-function convertV1(site: Site, source: Source, body: unknown, input: InputSchema, schema: OutputSchema): Output {
+function convert(site: Site, source: Source, body: unknown, input: InputSchema, schema: OutputSchema, current: boolean): Output {
   if (!input.envelope(body)) throw new Error('input_schema_mismatch');
   const output: Output = { models: [], quotes: [], issues: [], protectedCodes: [], unknownCoverage: false };
   const codeCounts = new Map<string, number>();
@@ -152,7 +158,7 @@ function convertV1(site: Site, source: Source, body: unknown, input: InputSchema
       const standardId = recognize(site, row.innerCode);
       output.models.push({ code: row.innerCode, name: row.name, group: row.groupName ?? null, modality: row.modelType ?? null,
         standardId, identification: standardId ? 'recognized' : 'unrecognized' });
-      convertBilling(row.innerCode, row, pointer, output, schema);
+      convertBilling(row.innerCode, row, pointer, output, schema, current);
     } else if (source === 'discount' && input.discountRow(row)) {
       try {
         const amount = row.configured ? decimal(row.discount) : null;
@@ -180,8 +186,7 @@ function convertV1(site: Site, source: Source, body: unknown, input: InputSchema
   return output;
 }
 
-const converters = { 'huanchangai-1': convertV1, 'yseeai-1': convertV1 };
-
 export function transform(site: Site, source: Source, body: unknown, version: Version): Output {
-  return converters[version.transform](site, source, body, inputSchemas[version.input], outputSchemas[version.output]);
+  return convert(site, source, body, inputSchemas[version.input], outputSchemas[version.output],
+    version.transform === 'huanchangai-2' || version.transform === 'yseeai-2');
 }

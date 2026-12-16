@@ -13,12 +13,9 @@ RUN npm_config_nodedir=/usr/local pnpm install --frozen-lockfile
 FROM manifests AS worker-packages
 RUN npm_config_nodedir=/usr/local pnpm --filter model-radar install --frozen-lockfile
 
-FROM tooling AS chromium
+FROM worker-packages AS worker-dependencies
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
-RUN pnpm dlx playwright@1.66.0 install --with-deps chromium
-
-FROM chromium AS worker-dependencies
-COPY --from=worker-packages /app /app
+RUN pnpm exec playwright install --with-deps chromium
 
 FROM worker-dependencies AS worker
 COPY migrations migrations

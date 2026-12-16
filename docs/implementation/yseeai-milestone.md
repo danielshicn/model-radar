@@ -27,6 +27,7 @@ Compose 测试使用固定的 Node 与 pnpm 版本、真实 SQLite、临时文�
 
 ```sh
 pnpm install --frozen-lockfile
+pnpm radar migrate
 pnpm radar collect huanchangai --source catalog
 pnpm radar collect yseeai --source catalog
 pnpm radar status huanchangai
@@ -42,7 +43,7 @@ pnpm radar ingest "$BATCH_ID"
 pnpm radar replay "$BATCH_ID" --input huanchangai-1 --transform huanchangai-1 --output unified-1
 ```
 
-预览留下运行审计，回滚业务写入。加 `--apply` 执行重放。国际站对应的输入和转换版本均为 `yseeai-1`。每站当前提供一个版本组合。增加兼容版本时保留旧实现和标准模型目录版本。命令退出码 `2` 表示结果有失败、来源缺口或转换问题，已通过的来源仍可能提交。
+预览留下运行审计，回滚业务写入。加 `--apply` 执行重放。国内站和国际站当前分别使用 `huanchangai-1` 和 `yseeai-1` 输入 Schema，日常转换分别使用 `huanchangai-2` 和 `yseeai-2`。重放可显式选择两站各自的旧版转换。命令退出码 `2` 表示结果有失败、来源缺口或转换问题，已通过的来源仍可能提交。
 
 授权补采需要预先安装 Chromium（`pnpm exec playwright install chromium`），并把 `RADAR_PROFILE_DIR` 指向仓库外的私有目录。两个子目录分别命名为 `huanchangai` 和 `yseeai`，每站对应一个固定代理账号。人工使用各自的 Playwright Chromium 持久化配置正常登录并关闭浏览器后，执行 `pnpm radar collect huanchangai --source discount` 或国际站对应命令。真实账号变更和生产容器内续登需要另行验收。原始授权响应、数据库和浏览器配置都属于私有运行数据。
 

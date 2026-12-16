@@ -2,6 +2,7 @@ import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { createBackup, restoreBackup, verifyBackup } from './backup.js';
 import { collect } from './collect.js';
+import { dailyVersion } from './contracts.js';
 import { openDatabase } from './db.js';
 import { discountAvailability, ingest } from './ingest.js';
 import { sites, sources, type Site } from './snapshots.js';
@@ -28,7 +29,8 @@ async function main() {
     return;
   }
   const root = join(home, 'raw');
-  const db = openDatabase(join(home, 'radar.sqlite'));
+  const db = openDatabase(join(home, 'radar.sqlite'), command === 'migrate' ? 'migrate' :
+    command === 'status' || command === 'inspect' ? 'read' : 'write');
   try {
     if (command === 'migrate') {
       console.log(JSON.stringify({ migrations: db.prepare('SELECT name FROM migrations ORDER BY name').pluck().all() }));
@@ -50,9 +52,11 @@ async function main() {
       console.log(JSON.stringify({ batch, snapshots, runs: runs.map((run) => ({ ...run, sources: outcomes.all(run.id) })) }, null, 2));
       return;
     }
-    const batchId = command === 'collect' ? await collect(db, root, target as Site, selected, process.env.RADAR_PROFILE_DIR) : target;
     const mode = command === 'replay' ? values.apply ? 'replay' : 'preview' : 'ingest';
-    const version = command === 'replay' ? { input: values.input!, transform: values.transform!, output: values.output! } : undefined;
+    const site = command === 'collect' ? target as Site : db.prepare('SELECT site FROM batches WHERE id = ?').pluck().get(target) as Site | undefined;
+    if (!site) throw new Error('unknown_batch');
+    const version = command === 'replay' ? { input: values.input!, transform: values.transform!, output: values.output! } : dailyVersion(site, process.env);
+    const batchId = command === 'collect' ? await collect(db, root, site, selected, process.env.RADAR_PROFILE_DIR) : target;
     const result = ingest(db, root, batchId, mode, version);
     console.log(JSON.stringify({ batchId, ...result }, null, 2));
     if (result.results.some(({ outcome, issues, reason }) => outcome === 'failed' || !!issues?.length || reason)) process.exitCode = 2;

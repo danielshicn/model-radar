@@ -1,6 +1,7 @@
 import type { Db } from './db.js';
-import type { Output } from './contracts.js';
+import type { Output, Quote } from './contracts.js';
 import type { Batch, Snapshot } from './snapshots.js';
+import { tierKey } from './quote-identity.js';
 
 import { hours48 } from './read-store.js';
 type Position = { observed_at: string; batch_id: string };
@@ -72,7 +73,20 @@ export function applyObservation(db: Db, batch: Batch, snapshot: Snapshot, outpu
   const quoteRows = db.prepare('SELECT * FROM quotes WHERE site = ? AND source = ?').all(site, source) as StoredQuote[];
   const identity = (code: string, key: string) => JSON.stringify([code, key]);
   const quotes = new Map(quoteRows.map((quote) => [identity(quote.model_code, quote.quote_key), quote]));
-  const seenQuotes = new Set(output.quotes.map((quote) => identity(quote.code, quote.key)));
+  const legacyTiers = new Map<string, string | null>();
+  for (const row of quoteRows) {
+    if (!/^tier\/\d+\//.test(row.quote_key)) continue;
+    const quote = JSON.parse(row.data) as Quote;
+    const key = identity(row.model_code, tierKey(quote.conditions, quote.metric));
+    legacyTiers.set(key, legacyTiers.has(key) ? null : row.quote_key);
+  }
+  // Keep existing quote IDs and their history when a legacy tier can be matched unambiguously.
+  const incoming = output.quotes.map((quote) => {
+    const id = identity(quote.code, quote.key);
+    const legacy = quote.key.startsWith('tier/v2/') && !quotes.has(id) ? legacyTiers.get(id) : null;
+    return legacy ? { ...quote, key: legacy } : quote;
+  });
+  const seenQuotes = new Set(incoming.map((quote) => identity(quote.code, quote.key)));
   const upsertQuote = db.prepare(`INSERT INTO quotes (site, source, model_code, quote_key, pointer, data, observed_at, batch_id, active)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1) ON CONFLICT (site, source, model_code, quote_key) DO UPDATE SET
     data = excluded.data, pointer = excluded.pointer, observed_at = excluded.observed_at, batch_id = excluded.batch_id, active = 1`);
@@ -82,7 +96,7 @@ export function applyObservation(db: Db, batch: Batch, snapshot: Snapshot, outpu
     insertHistory.run(importId, site, source, code, key, at, pointer, data, Number(change !== 'removed'));
     event('quote', code, key, change);
   }
-  for (const { pointer, ...quote } of output.quotes) {
+  for (const { pointer, ...quote } of incoming) {
     const previous = quotes.get(identity(quote.code, quote.key));
     if (staleSource || (previous && older(position, previous))) continue;
     const data = canonical(quote);

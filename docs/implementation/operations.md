@@ -36,6 +36,16 @@ systemctl --user list-timers "$unit"
 
 生产部署使用发布产生的两个镜像摘要。把当前 `release.env` 安装到 `~/.config/model-radar/release.env`，定时任务会读取其中的 Worker 引用。手动 Compose 操作可以使用 `--env-file` 指定同一文件。
 
+定时任务默认使用 systemd 服务用户自身的 UID/GID。自定义数据路径、UID/GID 或日常入库版本时，把对应变量写入 `~/.config/model-radar/runtime.env`。手动 Compose 操作依次传入 `--env-file ~/.config/model-radar/runtime.env --env-file ~/.config/model-radar/release.env`，使两种操作使用同一配置。创建 `runtime.env` 时使用 `KEY=value` 格式，默认版本如下。
+
+```dotenv
+RADAR_HUANCHANGAI_INPUT_SCHEMA=huanchangai-1
+RADAR_HUANCHANGAI_TRANSFORM=huanchangai-2
+RADAR_YSEEAI_INPUT_SCHEMA=yseeai-1
+RADAR_YSEEAI_TRANSFORM=yseeai-2
+RADAR_OUTPUT_SCHEMA=unified-1
+```
+
 ## 配套备份、迁移与恢复
 
 备份目标目录需在数据目录之外。把目标的已存在父目录挂载进 Worker。备份包括 SQLite 一致性副本、原始树和 SHA-256 清单。验证还会检查外键并逐一校验就绪来源。浏览器会话独立保留在原私有目录。
@@ -49,7 +59,7 @@ docker compose run --rm -v "$recovery:/recovery" worker verify-backup /recovery/
 docker compose run --rm -v "$recovery:/recovery" worker restore /recovery/before-release --to /recovery/restored
 ```
 
-迁移前先停定时器并等待现有采集结束，备份并通过校验。用目标 Worker 执行 `migrate`，检查迁移清单和 Web 查询。若旧镜像无法读取新结构，将备份恢复到新目录，把 `RADAR_DATA_HOST` 切到恢复目录，再以旧摘要启动。切换前后保留原目录，以便核对历史和重放。
+迁移前先停定时器并等待现有采集结束，备份并通过校验。用目标 Worker 执行 `migrate`，检查迁移清单和 Web 查询。日常写入发现待执行迁移时会报 `migration_required`。若旧镜像无法读取新结构，将备份恢复到新目录，把 `RADAR_DATA_HOST` 切到恢复目录，再以旧摘要启动。切换前后保留原目录，以便核对历史和重放。
 
 ## CI 与摘要部署
 

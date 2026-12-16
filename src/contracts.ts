@@ -84,15 +84,34 @@ export type InputSchema = typeof v1Input;
 export type OutputSchema = typeof outputSchemas['unified-1'];
 
 const compatibility = {
-  huanchangai: [{ input: 'huanchangai-1', transform: 'huanchangai-1', output: 'unified-1', registry: '1' }],
-  yseeai: [{ input: 'yseeai-1', transform: 'yseeai-1', output: 'unified-1', registry: '1' }],
+  huanchangai: [
+    { input: 'huanchangai-1', transform: 'huanchangai-1', output: 'unified-1', registry: '1' },
+    { input: 'huanchangai-1', transform: 'huanchangai-2', output: 'unified-1', registry: '1' },
+  ],
+  yseeai: [
+    { input: 'yseeai-1', transform: 'yseeai-1', output: 'unified-1', registry: '1' },
+    { input: 'yseeai-1', transform: 'yseeai-2', output: 'unified-1', registry: '1' },
+  ],
 } as const satisfies Record<Site, readonly Record<string, string>[]>;
 export type Version = typeof compatibility[Site][number];
 export type VersionSelection = { input: string; transform: string; output: string };
 
-export function resolveVersion(site: Site, selected?: VersionSelection): Version {
+const dailyVersions = {
+  huanchangai: { input: 'huanchangai-1', transform: 'huanchangai-2' },
+  yseeai: { input: 'yseeai-1', transform: 'yseeai-2' },
+} as const satisfies Record<Site, Pick<VersionSelection, 'input' | 'transform'>>;
+
+export function dailyVersion(site: Site, env: NodeJS.ProcessEnv): Version {
+  const prefix = `RADAR_${site.toUpperCase()}`;
+  return resolveVersion(site, {
+    input: env[`${prefix}_INPUT_SCHEMA`] ?? dailyVersions[site].input,
+    transform: env[`${prefix}_TRANSFORM`] ?? dailyVersions[site].transform,
+    output: env.RADAR_OUTPUT_SCHEMA ?? 'unified-1',
+  });
+}
+
+export function resolveVersion(site: Site, selected: VersionSelection): Version {
   const supported = compatibility[site];
-  if (!selected) return supported[0];
   const version = supported.find((entry) => selected.input === entry.input && selected.transform === entry.transform && selected.output === entry.output);
   if (!version) throw new Error('unsupported_version_combination');
   return version;

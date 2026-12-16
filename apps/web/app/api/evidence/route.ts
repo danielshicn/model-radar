@@ -1,4 +1,4 @@
-import { quoteEvidence, withReadStore } from '../../../../../src/read-store';
+import { quoteEvidence, withReadStore } from 'model-radar/read-store';
 
 export const dynamic = 'force-dynamic';
 

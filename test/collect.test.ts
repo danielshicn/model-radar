@@ -78,7 +78,7 @@ it('collects both sources end to end with a session reused across browser proces
   const home = mkdtempSync(join(tmpdir(), 'model-radar-collect-'));
   const profiles = join(home, 'profiles');
   const root = join(home, 'raw');
-  const db = openDatabase(join(home, 'radar.sqlite'));
+  const db = openDatabase(join(home, 'radar.sqlite'), 'migrate');
   try {
     await once(server, 'listening');
     const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

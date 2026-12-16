@@ -34,7 +34,7 @@ beforeEach(() => {
   home = mkdtempSync(join(tmpdir(), 'model-radar-'));
   raw = join(home, 'raw');
   database = join(home, 'radar.sqlite');
-  db = openDatabase(database);
+  db = openDatabase(database, 'migrate');
 });
 afterEach(() => { db.close(); rmSync(home, { recursive: true, force: true }); });
 
@@ -159,9 +159,51 @@ describe('snapshot and ingest', () => {
     expect(count('ingest_runs')).toBe(2);
     expect(count('quote_history')).toBe(4);
   }, 15_000);
+
+  it('applies the daily version configured for a site and rejects an incompatible output', async () => {
+    const entry = batch(['catalog'], t(1));
+    save(entry, 'catalog');
+    finishBatch(db, entry);
+    const run = (output: string) => promisify(execFile)(process.execPath, ['--import', 'tsx', 'src/cli.ts', 'ingest', entry.id], {
+      env: { ...process.env, RADAR_DATA_DIR: home, RADAR_HUANCHANGAI_INPUT_SCHEMA: 'huanchangai-1',
+        RADAR_HUANCHANGAI_TRANSFORM: 'huanchangai-1', RADAR_OUTPUT_SCHEMA: output },
+    });
+    await expect(run('unified-2')).rejects.toMatchObject({ stderr: 'unsupported_version_combination\n' });
+    expect(count('ingest_runs')).toBe(0);
+    expect(JSON.parse((await run('unified-1')).stdout).version.transform).toBe('huanchangai-1');
+  });
 });
 
 describe('observation state', () => {
+  it('preserves legacy tier identities when ranks move and creates history only for a new tier', () => {
+    const old = cat();
+    const tiers = [{ inputThresholdK: 32, inputPricePerMillion: '1' }, { inputThresholdK: 128, inputPricePerMillion: '2' }];
+    old.data[0].billingRule.tiers = tiers;
+    const first = batch(['catalog'], t(1));
+    save(first, 'catalog', bytes(old));
+    finishBatch(db, first);
+    ingest(db, raw, first.id, 'ingest', { input: 'huanchangai-1', transform: 'huanchangai-1', output: 'unified-1' });
+    old.data[0].billingRule.tiers = [tiers[1], { inputThresholdK: 64, inputPricePerMillion: '1.5' }, tiers[0]];
+    const second = batch(['catalog'], t(2));
+    save(second, 'catalog', bytes(old));
+    expect(done(second).results[0].changes).toEqual({ added: 1, changed: 0, removed: 0, restored: 0 });
+    expect(db.prepare("SELECT pointer FROM quotes WHERE quote_key = 'tier/0/input'").pluck().get()).toBe('/data/0/billingRule/tiers/2/inputPricePerMillion');
+    expect(db.pragma('foreign_key_check')).toEqual([]);
+  });
+
+  it('keeps an observed null amount as an unknown version of the same quote', () => {
+    const first = batch(['catalog'], t(1));
+    save(first, 'catalog');
+    done(first);
+    const changed = cat();
+    changed.data[0].billingRule.inputPricePerMillion = null;
+    const second = batch(['catalog'], t(2));
+    save(second, 'catalog', bytes(changed));
+    expect(done(second).results[0].changes).toEqual({ added: 0, changed: 1, removed: 0, restored: 0 });
+    expect(inputQuote().active).toBe(1);
+    expect(JSON.parse(inputQuote().data)).toMatchObject({ amount: null, priceStatus: 'unknown' });
+  });
+
   it('updates the latest confirmation without adding a history version for decimal formatting or row order', () => {
     const first = batch(['catalog'], t(1));
     save(first, 'catalog');

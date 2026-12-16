@@ -39,6 +39,13 @@ services:
       retries: 4
   worker:
     <<: *radar-runtime
+    environment:
+      HOME: /tmp
+      RADAR_HUANCHANGAI_INPUT_SCHEMA:
+      RADAR_HUANCHANGAI_TRANSFORM:
+      RADAR_YSEEAI_INPUT_SCHEMA:
+      RADAR_YSEEAI_TRANSFORM:
+      RADAR_OUTPUT_SCHEMA:
     profiles: [operations]
     image: ${RADAR_WORKER_IMAGE:-model-radar-local-worker}
     build:

@@ -13,7 +13,7 @@ it('restores history, evidence and replay idempotency into an independent direct
   const active = join(root, 'active');
   const backup = join(root, 'backup');
   const restored = join(root, 'restored');
-  const db = openDatabase(join(active, 'radar.sqlite'));
+  const db = openDatabase(join(active, 'radar.sqlite'), 'migrate');
   const batch = startBatch(db, 'huanchangai', ['catalog']);
   const raw = join(active, 'raw');
   const fixture = readFileSync(new URL('./fixtures/catalog.json', import.meta.url));

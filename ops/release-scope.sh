@@ -10,7 +10,7 @@ while IFS= read -r path; do
   case "$path" in
     apps/web/package.json|Dockerfile|.dockerignore|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|tsconfig.json|migrations/*) web=true; worker=true ;;
     apps/web/*) web=true ;;
-    src/apply-observation.ts|src/backup.ts|src/cli.ts|src/collect.ts|src/ingest.ts|src/login.ts|src/standard-models.ts|src/transform.ts|ops/radar-lock.sh) worker=true ;;
+    src/apply-observation.ts|src/backup.ts|src/cli.ts|src/collect.ts|src/ingest.ts|src/login.ts|src/quote-identity.ts|src/standard-models.ts|src/transform.ts|ops/radar-lock.sh) worker=true ;;
     ''|*.md|test/*|.github/workflows/*|ops/*|compose.yaml|.gitignore) ;;
     *) web=true; worker=true ;;
   esac

@@ -3,6 +3,7 @@ Description=Collect both Model Radar sites
 
 [Service]
 Type=oneshot
+EnvironmentFile=-%h/.config/model-radar/runtime.env
 EnvironmentFile=-%h/.config/model-radar/release.env
 ExecStart=%f/ops/collect-daily.sh
 TimeoutStartSec=6min

@@ -51,11 +51,15 @@ function decodedQuote(row: StoredQuote) {
 }
 
 type EntryQuote = Omit<Quote, 'pointer'>;
+function comparisonConditions(quote: EntryQuote) {
+  const { groupName: _group, exchangeRate: _settlementRate, ...dimensions } = quote.conditions;
+  return dimensions;
+}
+
 function comparableKey(quote: EntryQuote) {
   if (quote.priceStatus !== 'known' || !quote.pricingCurrency || !quote.settlementCurrency ||
     !['token', 'token-tier', 'video-scenario'].includes(quote.mode)) return null;
-  const { groupName: _group, ...dimensions } = quote.conditions;
-  return JSON.stringify([quote.mode, quote.metric, quote.unit, quote.scope, quote.basis, quote.pricingCurrency, quote.settlementCurrency, dimensions]);
+  return JSON.stringify([quote.mode, quote.metric, quote.unit, quote.scope, quote.basis, quote.pricingCurrency, comparisonConditions(quote)]);
 }
 
 export function modelDetail(db: Db, site: Site, code: string, historyOffset = 0) {
@@ -84,7 +88,7 @@ export function modelDetail(db: Db, site: Site, code: string, historyOffset = 0)
   const comparison = siteActive ? candidates.map(decodedQuote).flatMap((entry) => {
     const key = comparableKey(entry.quote);
     const match = key === null ? undefined : local.get(key);
-    return match ? [{ local: match, other: entry }] : [];
+    return match ? [{ local: match, other: entry, conditions: comparisonConditions(match) }] : [];
   }) : [];
   return { site, code, model, active: !!row.active, siteActive, confirmedAt: row.confirmed_at, missingSince: row.missing_since,
     discount: availability, officialPrice: 'unknown', current: row.active ? current : [], comparison,
